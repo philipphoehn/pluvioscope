@@ -4,6 +4,10 @@
 
 > Source code will follow soon. This README describes the design and the intended workflow.
 
+![pluvioscope at a glance](assets/pluvioscope_overview.svg)
+
+*Conceptual overview (placeholder — first draft, to be refined): the critical obstruction angle, the undercatch it causes, the WMO severity scale, and the virtual placement search.*
+
 ## What it is
 
 Rain gauges are only as accurate as their exposure to the sky. Trees, buildings and terrain near a gauge deflect wind-driven rain, cause undercatch, and introduce systematic measurement error. International guidance (WMO) defines obstruction classes by critical elevation angle — but measuring those angles in the field is slow, subjective, and hard to reproduce.
