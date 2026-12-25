@@ -188,10 +188,18 @@ def test_ramp_accepts_array_and_list_identically():
 
 
 def test_empty_profile_raises():
-    """Inherited from the reference: max() of an empty sequence has no value."""
+    """Inherited from the reference: max() of an empty sequence has no value.
+
+    The message is matched against both CPython wordings: 3.12 reworded it to
+    "iterable argument is empty", while 3.10 and 3.11 still say "arg is an empty
+    sequence".  The contract under test is that an empty profile raises
+    ValueError, not which interpreter phrase carries it.
+    """
     # raw string: `\(` is an invalid escape in a plain string and would raise
     # a SyntaxWarning at collection time.
-    with pytest.raises(ValueError, match=r"max\(\) iterable argument is empty"):
+    with pytest.raises(
+        ValueError, match=r"max\(\) (arg is an empty sequence|iterable argument is empty)"
+    ):
         shading.angle_ramp([], shading.VERTICAL_ANGLES)
 
 
