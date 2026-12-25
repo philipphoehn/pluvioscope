@@ -43,8 +43,9 @@ Each stage is a standalone module; the pipeline driver chains them or runs indiv
 **Prerequisites:** Python 3.11+, pip.
 
 ```bash
-# Install dependencies
-pip install -r requirements.txt
+# Install the package with its test and lint tools
+# Dependencies are declared in pyproject.toml; there is no requirements file.
+pip install -e ".[dev]"
 
 # Select a case (default: the included template)
 export HORIZONT_CASE=my_network

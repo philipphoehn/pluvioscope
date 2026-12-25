@@ -17,11 +17,23 @@ pillow belong to the submodules and are pulled in only when one is imported, so
 ## Install
 
 ```bash
-python -m pip install -r requirements.txt   # numpy, pandas, pillow
-python -m pip install -e ".[dev]"           # editable, with pytest and ruff
+python -m pip install -e ".[dev]"     # package, plus pytest and ruff
 ```
 
-Requires Python 3.10 or newer.
+Requires Python 3.10 or newer. The runtime dependencies `numpy`, `pandas` and
+`pillow` are declared once, in `pyproject.toml`. There is no requirements file,
+so there is nothing that can fall out of step with the published metadata.
+
+Because the declarations are unpinned, what matters is which versions the suite
+has actually run against. CI installs from PyPI on every push, and run 51816403052
+at commit b820bac produced:
+
+| Python | numpy | pandas | pillow | Result |
+| --- | --- | --- | --- | --- |
+| 3.10 | 2.2.6 | 2.3.3 | 12.3.0 | 45 passed |
+| 3.11 | 2.4.6 | 3.1.2 | 13.0.0 | 45 passed |
+| 3.12 | 2.5.5 | 3.1.2 | 13.0.0 | 45 passed |
+| 3.13 | 2.5.5 | 3.1.2 | 13.0.0 | 45 passed |
 
 ## Obstruction geometry
 

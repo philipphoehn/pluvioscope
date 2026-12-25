@@ -4,7 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pluvioscope"
-version = "0.1.0"
+# The version has exactly one home, `pluvioscope/__init__.py`. Declaring it here
+# as a literal as well would leave two numbers to drift apart. Importing the
+# package pulls in no third-party dependency, so setuptools resolves the
+# attribute statically and no install is needed at build time.
+dynamic = ["version"]
 description = "Obstruction and rainfall arithmetic for rain-gauge horizons"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -18,6 +22,9 @@ dev = ["pytest", "ruff"]
 
 [tool.setuptools]
 packages = ["pluvioscope"]
+
+[tool.setuptools.dynamic]
+version = { attr = "pluvioscope.__version__" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
