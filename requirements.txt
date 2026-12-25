@@ -1,0 +1,5 @@
+# Runtime dependencies. Unpinned on purpose: only the versions this repository
+# was developed against were tested, so no lower bound is asserted.
+numpy
+pandas
+pillow

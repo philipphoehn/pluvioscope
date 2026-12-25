@@ -1,107 +1,98 @@
 # pluvioscope
 
-**Assess and optimise rain gauge placement from terrestrial laser scans.**
+Obstruction and rainfall arithmetic for rain-gauge horizons.
 
-> Source code will follow soon. This README describes the design and the intended workflow.
+Two independent computation modules. No plotting, no configuration loading, no
+dataset shipped with the package.
 
-![pluvioscope at a glance](assets/pluvioscope_overview.svg)
-
-*Conceptual overview (placeholder — first draft, to be refined): the critical obstruction angle, the undercatch it causes, the WMO severity scale, and the virtual placement search.*
-
-## What it is
-
-Rain gauges are only as accurate as their exposure to the sky. Trees, buildings and terrain near a gauge deflect wind-driven rain, cause undercatch, and introduce systematic measurement error. International guidance (WMO) defines obstruction classes by critical elevation angle — but measuring those angles in the field is slow, subjective, and hard to reproduce.
-
-pluvioscope automates the assessment: it takes a 3D point cloud of a gauge's surroundings (from terrestrial laser scanning or any other source), renders a full-sky panorama, derives the sky/object boundary column by column, grades the result against WMO obstruction thresholds, and writes the output as a GIS shapefile.
-
-It also answers a practical follow-up question: *if the gauge were moved a few metres in any direction, would the obstruction improve?* A virtual-shift search explores a user-defined grid around the gauge and reports the position with the best sky visibility.
-
-## How it works
-
-```
-Point cloud (LAS/LAZ/E57)
-  -> Equirectangular panorama (zenith at centre, horizon at edge)
-    -> Per-column sky/object segmentation
-      -> Critical elevation angle per azimuth
-        -> WMO obstruction class (3 thresholds)
-          -> Shapefile + CSV for GIS and reporting
-```
-
-Each stage is a standalone module; the pipeline driver chains them or runs individual stages.
-
-## Key features
-
-- **Case-agnostic by design** — station identities, coordinates, CRS, and thresholds live in a single YAML file per study. No Python editing needed to onboard a new gauge network.
-- **Virtual relocation search** — configurable shift grid (extent, step, height) finds the position that minimises obstruction.
-- **WMO-grade output** — critical angles classified against configurable thresholds (default: 14°, 26.5°, 45°).
-- **GIS-ready** — shapefiles for sky visibility polygons, scan regions, and graded obstruction zones.
-- **Point classification** — three approaches (rule-based, RandomForest, PointNet-lite) for separating ground, vegetation, and structures.
-- **Rainfall integration** — optional daily precipitation sums from hourly station data for context.
-
-## Quick start
-
-**Prerequisites:** Python 3.11+, pip.
-
-```bash
-# Install dependencies
-pip install -r requirements.txt
-
-# Select a case (default: the included template)
-export HORIZONT_CASE=my_network
-
-# List stations that have a scan on disk
-python src/horizont.py stations
-
-# Run the full pipeline for one station
-python src/horizont.py all --station gauge_01 \
-    --xmin -20 --xmax 20 --ymin -20 --ymax 20 --step 2 \
-    --height 4096
-
-# Run only specific stages (skip conversion and panorama if already done)
-python src/horizont.py stages --station gauge_01 --skip-e57 --skip-pano
-```
-
-**Key options:**
-
-| Flag | Meaning |
+| Module | Holds |
 | --- | --- |
-| `--station` | Station id, label, or alias (resolved via case file) |
-| `--all-active` | Process all active stations |
-| `--xmin/--xmax/--ymin/--ymax` | Virtual-shift grid extent in metres |
-| `--step` | Grid step in metres (dominates runtime) |
-| `--height` | Panorama height in pixels (width = 2 × height) |
-| `--skip-e57` | Skip E57 → LAZ conversion |
-| `--skip-pano` | Skip panorama rendering |
-| `--json` | Write a machine-readable run summary |
+| `pluvioscope.shading` | Obstruction geometry read off equirectangular segmentation masks: black pixels per row and column, positional angle ramps, and the percentages obstruction charts are built from |
+| `pluvioscope.frames` | Hydrological-year interval-sum frames derived from hourly intensity exports in mm/h, with digests suitable for regression comparison |
 
-## Setting up a new case
+Importing the package loads nothing but its own `__init__.py`. numpy, pandas and
+pillow belong to the submodules and are pulled in only when one is imported, so
+`import pluvioscope` alone is free.
 
-Copy the template and fill in the YAML:
+## Install
 
 ```bash
-cp -r cases/_template cases/my_network
-$EDITOR cases/my_network/case.yaml
+python -m pip install -r requirements.txt   # numpy, pandas, pillow
+python -m pip install -e ".[dev]"           # editable, with pytest and ruff
 ```
 
-The case file declares:
+Requires Python 3.10 or newer.
 
-- **Station identities** — `id` (slug for file names), `label` (display name), `aliases`, coordinates, and `active` flag
-- **CRS** — any projected coordinate system
-- **Analysis parameters** — voxel size, smoothing window, WMO thresholds, shift grid, panorama resolution
-- **Paths** — where scans, results, and external data live
+## Obstruction geometry
 
-All of these are overridable at runtime via environment variables (`HORIZONT_CASE`, `HORIZONT_<KEY>_DIR`, `HORIZONT_CRS`).
+A segmentation mask is an image whose black pixels mark obstruction. The module
+counts them per axis and converts a count profile into the angles charts use.
 
-## Project layout
+```python
+from pluvioscope import shading
 
+mask = shading.load_mask("segmentation.png")     # black = obstruction
+per_row = shading.obstruction_per_row(mask)
+per_column = shading.obstruction_per_column(mask)
+
+# a count profile expressed as elevation angles over the covered span
+angles = shading.angle_ramp(per_row, shading.VERTICAL_ANGLES)
+
+# percentages normalised by the length of the *other* axis
+percent = shading.obstruction_percent(per_row, mask.shape[1])
 ```
-src/            Pipeline modules (generic, case-agnostic)
-config/         Settings adapter (reads case YAML)
-cases/          One directory per study case
-tools/          Verification and migration utilities
-tests/          Contract and characterization tests
+
+`shading.profile(...)` packages a whole mask into an `ObstructionProfile`, and
+`shading.profile_of_file(...)` does the same from a path.
+
+Three properties of the formulas look odd and are deliberate. A *positional*
+angle ramp ignores the magnitudes of the counts it is given; percentages are
+normalised by the other axis; an empty profile raises, because `max()` of an
+empty sequence has no value. These are recorded in the module docstring rather
+than quietly repaired, because the outputs they produce are the accepted ones.
+
+## Rainfall interval frames
+
+An input export is a delimited file with no header row: a leading block of
+`Label;value` metadata lines that declares the gauge and its unit, followed by
+`timestamp;intensity` rows of hourly intensity in mm/h.
+
+```python
+from pluvioscope import frames
+
+store = frames.ExportStore("path/to/exports")   # explicit path, no layout implied
+frame = store.frame("Gauge A", 2020)            # windowed and interval-summed
+
+values, stamps, rows, nans = frames.frame_digests(frame)
 ```
+
+`ExportStore` parses each file at most once, so many spellings of one gauge
+share a single parsed frame. A requested gauge that has no export raises
+`ExportUnavailable` and names what is available, rather than serving a different
+gauge. `frames.default_directory()` exists for callers that share one layout: it
+walks up to a project root marker (`frames.MARKERS`) and appends the export
+directory. Any other caller should pass an explicit path.
+
+Two details decide byte-exactness and are part of the contract. The interval sum
+is `value * (gap / 60)` in that operation order, and the first row of a window
+has no predecessor so it takes the *modal* gap rather than the mean. The
+hydrological window is parsed day-first; reading the same string month-first
+shifts every year boundary by ten months.
+
+Digests are sha256 over the little-endian float64 value bytes and over the
+little-endian `datetime64[ns]` index bytes, in row order, so reordering rows
+changes the digest.
+
+## Tests
+
+```bash
+python -m pytest
+```
+
+The suite ships no data: every export a test needs is written to a temporary
+directory by the test itself, with invented gauge names. It runs anywhere and
+needs no configuration.
 
 ## License
 
-GPL-3.0-only. See [LICENSE](LICENSE).
+GNU GPL v3.0 only. See [LICENSE](LICENSE).
