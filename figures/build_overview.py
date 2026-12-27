@@ -29,7 +29,6 @@ PNG_OUT = os.path.join(HERE, 'pluvioscope_overview.png')
 INK = '#22303c'
 SUB = '#5d6b76'
 MUTE = '#9aa6b0'
-PAPER = '#f7f5f0'
 SKY = '#cfe3f7'
 SKY_D = '#8fbde9'
 RAIN = '#3f86d6'
@@ -54,12 +53,12 @@ GLASS = '#eef3f8'
 # WMO obstruction classes, low to high severity.
 C1, C2, C3, C4 = GREEN, YELLOW, ORANGE, RED
 # Shared metre scale for the ground grid and the sight-line angles.
-S = 7.0
+S = 8.0
 
-W, H = 1760, 1040
-UC, VC = 70, 27
+W, H = 1560, 800
+UC, VC = 80, 33
 COLS, ROWS = 8, 6
-CX, CY = 900, 660
+CX, CY = 760, 505
 
 
 def esc(s):
@@ -105,15 +104,15 @@ def proj(c, r):
 
 # Sky-visibility scores per ground-grid cell: green open sky to red obstructed.
 PAL = [
-    [C3, C3, C2, C2, C1, C1, C1, C1],
-    [C3, C2, C2, C1, C1, C1, C2, C2],
-    [C2, C2, C1, C1, C1, C2, C2, C3],
-    [C2, C1, C1, C1, C2, C2, C3, C3],
-    [C1, C1, C1, C2, C2, C3, C3, C4],
-    [C1, C1, C2, C2, C3, C3, C4, C4],
+    [C3, C3, C3, C3, C4, C4, C3, C3],
+    [C3, C3, C1, C3, C3, C4, C4, C3],
+    [C3, C1, C1, C1, C3, C3, C4, C4],
+    [C3, C3, C1, C3, C4, C4, C4, C3],
+    [C3, C4, C3, C3, C3, C4, C3, C3],
+    [C3, C3, C3, C4, C4, C3, C3, C3],
 ]
 GAUGE_CELL = (4, 5)  # current position: an orange (C3) field
-STAR_CELL = (3, 1)  # best spot found by the search: a green field
+STAR_CELL = (2, 2)  # sweetspot found by the search: a green (least obstructed) field
 
 
 def ground():
@@ -131,7 +130,7 @@ def ground():
     sb = proj(STAR_CELL[0] + 0.5, STAR_CELL[1] + 0.5)
     b += circ(sb[0], sb[1] + 2, 16, '#ffffff', INK, 2)
     b += txt(sb[0], sb[1] + 9, '*', 24, 'bold', INK)
-    b += txt(sb[0], sb[1] + 34, 'best spot', 12, 'bold', INK, ls=0.5)
+    b += txt(sb[0], sb[1] + 34, 'sweetspot', 12, 'bold', INK, ls=0.5)
     gb = proj(GAUGE_CELL[0] + 0.5, GAUGE_CELL[1] + 0.5)
     b += ell(gb[0], gb[1] + 3, 34, 12, '#000000', 'none', 0, 0.18)
     b += '</g>'
@@ -173,7 +172,7 @@ def arc_at(gx, fy, tx, ty, r, col, lab):
     ang = math.atan2(fy - ty, abs(tx - gx))
     a1 = (gx + sgn * r * math.cos(ang), fy - r * math.sin(ang))
     b = path(f'M {a0[0]:g} {a0[1]:g} A {r:g} {r:g} 0 0 {0 if sgn > 0 else 1} {a1[0]:g} {a1[1]:g}', 'none', col, 1.5, op=0.75)
-    b += chip(a1[0] + sgn * 8, a1[1] - 14, lab, col)
+    b += chip(a1[0] + sgn * 26, a1[1] - 16, lab, col)
     return b
 
 
@@ -201,6 +200,27 @@ def tree_real(x, base_y, h):
     return b
 
 
+def house(cx, base_y, w, wall_h, roof_h):
+    """Front-facing house (walls + pitched roof + door + windows) spanning several cells."""
+    b = '<g id="house">'
+    x0, x1 = cx - w / 2, cx + w / 2
+    wy = base_y - wall_h
+    peak_y = wy - roof_h
+    b += ell(cx, base_y + 3, w / 2 + 8, 9, '#000000', 'none', 0, 0.14)
+    b += rect(x0, wy, w, wall_h, '#d8cbb6', 2, '#9a8a72', 1.5)
+    b += path(f'M {x0 - 12:g} {wy:g} L {cx:g} {peak_y:g} L {x1 + 12:g} {wy:g} Z', TOWER_D, TOWER_D, 1.5)
+    b += path(f'M {cx:g} {peak_y:g} L {x1 + 12:g} {wy:g} L {cx:g} {wy:g} Z', '#000000', 'none', 0, 0.10)
+    dw, dh = 26, 46
+    b += rect(cx - dw / 2, base_y - dh, dw, dh, TRUNK_D, 2)
+    b += circ(cx + 7, base_y - dh / 2, 2, METAL_D)
+    b += rect(x0 + 16, wy + 18, 30, 26, GLASS, 2, METAL, 1.2)
+    b += line(x0 + 31, wy + 18, x0 + 31, wy + 44, METAL, 1)
+    b += line(x0 + 16, wy + 31, x0 + 46, wy + 31, METAL, 1)
+    b += rect(cx + 30, wy + 18, 30, 26, GLASS, 2, METAL, 1.2)
+    b += '</g>'
+    return b, peak_y
+
+
 def lattice_mast(sx, sy, base):
     # two clean panels
     b = '<g id="mast">'
@@ -225,25 +245,26 @@ def lattice_mast(sx, sy, base):
 def obstacle_zone(gx, fy, gy):
     b = '<g id="obstacle-zone">'
     base = gy - 8
-    # tree on the LEFT iso cell
-    tx, ty = top_for(gx, fy, 11, 20, -1)
-    tx -= 30
-    ty -= 30
+    # tree on the LEFT iso cell; geometry now matches the 20 deg label exactly
+    tx, ty = top_for(gx, fy, 13, 20, -1)
     b += tree_real(tx, base, base - ty + 6)
     b += line(gx, fy, tx, ty, C1, 1.6, '6,4', 0.85)
-    b += arc_at(gx, fy, tx, ty, 46, C1, '20 deg')
-    # mast on the RIGHT iso cell (spread obstructions around the gauge)
-    sx, sy = top_for(gx, fy, 24, 50, 1)
-    b += lattice_mast(sx, sy, base)
-    b += line(gx, fy, sx, sy, C4, 1.6, '6,4', 0.85)
-    b += arc_at(gx, fy, sx, sy, 108, C4, '50 deg')
+    b += arc_at(gx, fy, tx, ty, 64, C1, '20 deg')
+    # house on the RIGHT, further from the gauge, spanning several grid cells
+    hx = gx + 32 * S
+    hbase = gy - 4
+    hw, wall_h, roof_h = 150, 92, 62
+    hb, peak_y = house(hx, hbase, hw, wall_h, roof_h)
+    b += hb
+    b += line(gx, fy, hx, peak_y, C4, 1.6, '6,4', 0.85)
+    b += arc_at(gx, fy, hx, peak_y, 118, C4, '50 deg')
     b += '</g>'
     return b
 
 
 def wind_zone(gx, fy, gy):
     b = '<g id="wind-zone">'
-    wx = 250
+    wx = 190
     wt = fy - 200
     base = gy - 8
     # rain-shadow wedge from wall top across toward gauge (undercatch via geometry)
@@ -257,17 +278,18 @@ def wind_zone(gx, fy, gy):
         b += line(wx - 26, yy, wx + 26, yy, WALL_D, 1, op=0.7)
     b += line(wx, wt, wx, gy, WALL_D, 1, op=0.4)
     # FULL-WIDTH wind-driven rain field across the whole sky
-    rows = 5
+    rows = 4
     cols = 14
+    span = (W - 80) / (cols - 1)
     for i in range(rows * cols):
         col = i % cols
         row = i // cols
-        sxr = 36 + col * 124 + (row % 2) * 60
+        sxr = 40 + col * span + (row % 2) * span * 0.45
         if sxr > W - 30:
             continue
-        syr = 112 + row * 96 + (col % 3) * 14
+        syr = 106 + row * 88 + (col % 3) * 12
         slp = 0.95 + 0.22 * math.sin(i * 1.9)
-        run = 92 + 30 * ((i * 5) % 4)
+        run = 84 + 26 * ((i * 5) % 4)
         wdt = 1.5 + 1.1 * ((i * 3) % 3) / 2
         op = 0.5 + 0.35 * ((i * 7) % 4) / 3
         exr = sxr + run
@@ -289,7 +311,7 @@ def wind_zone(gx, fy, gy):
     b += ell(wx + 22, pool_y - 3, 16, 4, '#ffffff', 'none', 0, 0.5)
     for dx in (-20, 0, 20, 38):
         b += path(f'M {wx + 26 + dx * 0.3:g} {pool_y - 26:g} q 4 8 0 12 q -4 -4 0 -12 z', RAIN, 'none', 0, 0.9)
-    b += txt(120, 70, 'wind-driven rain', 14, 'bold', SUB, 'start', ls=0.5)
+    b += txt(60, 64, 'wind-driven rain', 14, 'bold', SUB, 'start', ls=0.5)
     b += txt((wx + gx) / 2 - 60, wt - 16, 'rain shadow', 13, 'bold', SUB, ls=0.4)
     b += txt(gx - 70, fy + 26, 'undercatch', 13, 'bold', RED, 'end', ls=0.4)
     b += line(gx - 60, fy + 8, gx - 60, fy + 22, RED, 3)
@@ -299,7 +321,10 @@ def wind_zone(gx, fy, gy):
 
 
 def legend():
-    lx, ly, lw, lh = 1560, 170, 26, 240
+    # Colormap tucked into the top-right corner of the canvas.
+    lw, lh = 26, 168
+    lx = W - 130
+    ly = 104
     bands = [(C4, '> 45'), (C3, '26.5-45'), (C2, '14-26.5'), (C1, '< 14')]
     bh = lh / 4
     b = '<g id="legend">'
@@ -329,12 +354,11 @@ def defs():
 def build():
     """Assemble the figure and return it as an XML-validated SVG string."""
     body = defs()
-    body += f'<rect x="0" y="0" width="{W}" height="{H}" fill="{PAPER}"/>'
-    body += f'<rect x="0" y="0" width="{W}" height="{H}" fill="url(#hd)" opacity="0.05"/>'
+    # No background rectangle: the canvas is fully transparent.
     body += '<g id="header">'
-    body += txt(W / 2, 44, 'One gauge, one scan:', 27, 'bold', INK, ls=0.3)
-    body += txt(W / 2, 74, 'obstruction quantification and optimal placement with wind-driven rain', 18, 'bold', SUB, ls=0.2)
-    body += rect(60, 92, W - 120, 4, 'url(#hd)', 2)
+    body += txt(W / 2, 38, 'One gauge, one scan:', 25, 'bold', INK, ls=0.3)
+    body += txt(W / 2, 66, 'obstruction quantification and optimal placement with wind-driven rain', 17, 'bold', SUB, ls=0.2)
+    body += rect(50, 80, W - 100, 4, 'url(#hd)', 2)
     body += '</g>'
     g, gb = ground()
     body += g
@@ -352,6 +376,7 @@ def build():
 def main():
     ap = argparse.ArgumentParser(description='Build the pluvioscope overview figure.')
     ap.add_argument('--png', action='store_true', help='also render pluvioscope_overview.png (needs cairosvg)')
+    ap.add_argument('--png-bg', default='', help='composite the png on a colour; default keeps it transparent')
     args = ap.parse_args()
 
     svg = build()
@@ -365,7 +390,8 @@ def main():
         except ImportError:
             print('skipped png: cairosvg not installed (pip install cairosvg)')
             return 1
-        cairosvg.svg2png(bytestring=svg.encode(), write_to=PNG_OUT, output_width=1500)
+        extra = {'background_color': args.png_bg} if args.png_bg else {}
+        cairosvg.svg2png(bytestring=svg.encode(), write_to=PNG_OUT, output_width=1400, **extra)
         print(f'wrote {PNG_OUT}')
     return 0
 
