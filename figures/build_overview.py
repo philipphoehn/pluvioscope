@@ -138,17 +138,18 @@ def ground():
 
 
 def pluvio(x, gy):
-    top = gy - 150
+    """A realistically sized gauge: smaller funnel, body and post."""
+    top = gy - 110
     b = '<g id="pluviometer">'
-    b += rect(x - 3, top + 40, 6, gy - (top + 40), 'url(#post)', 2)
-    b += rect(x - 20, gy - 6, 40, 8, METAL_D, 3)
-    b += rect(x - 24, top + 42, 48, 56, 'url(#body)', 8, METAL, 1.5)
-    for k in (60, 78, 92):
-        b += line(x - 24, top + k, x + 24, top + k, METAL, 1, op=0.6)
-    b += path(f'M {x - 40:g} {top:g} L {x + 40:g} {top:g} L {x + 22:g} {top + 42:g} L {x - 22:g} {top + 42:g} Z', 'url(#funnel)', METAL, 2)
-    b += ell(x, top, 40, 11, GLASS, METAL, 2)
-    b += ell(x - 10, top - 2, 16, 4, '#ffffff', 'none', 0, 0.7)
-    b += txt(x, top - 22, 'pluviometer', 14, 'bold', INK, ls=0.4)
+    b += rect(x - 2, top + 30, 4, gy - (top + 30), 'url(#post)', 2)
+    b += rect(x - 14, gy - 5, 28, 6, METAL_D, 3)
+    b += rect(x - 17, top + 32, 34, 40, 'url(#body)', 6, METAL, 1.2)
+    for k in (46, 58, 68):
+        b += line(x - 17, top + k, x + 17, top + k, METAL, 1, op=0.6)
+    b += path(f'M {x - 28:g} {top:g} L {x + 28:g} {top:g} L {x + 15:g} {top + 32:g} L {x - 15:g} {top + 32:g} Z', 'url(#funnel)', METAL, 1.5)
+    b += ell(x, top, 28, 8, GLASS, METAL, 1.5)
+    b += ell(x - 7, top - 1, 11, 3, '#ffffff', 'none', 0, 0.7)
+    b += txt(x, top - 16, 'pluviometer', 13, 'bold', INK, ls=0.4)
     b += '</g>'
     return b, top
 
@@ -184,17 +185,17 @@ def tree_real(x, base_y, h):
     b += line(x, base_y - h + 62, x - 22, base_y - h + 40, TRUNK_D, 3)
     b += line(x, base_y - h + 70, x + 20, base_y - h + 46, TRUNK_D, 3)
     cy = base_y - h
-    b += ell(x + 2, cy + 24, 32, 14, LEAF_D, op=0.95)
-    for cx, cyy, r in [(-24, 16, 18), (24, 16, 18), (-26, 0, 15), (26, 0, 15), (0, 20, 22), (-12, 6, 20), (14, 6, 20), (0, -6, 17)]:
+    b += ell(x + 2, cy + 30, 48, 21, LEAF_D, op=0.95)
+    for cx, cyy, r in [(-36, 22, 27), (36, 22, 27), (-38, 0, 23), (38, 0, 23), (0, 28, 34), (-17, 9, 29), (19, 9, 29), (0, -9, 25)]:
         b += circ(x + cx, cy + cyy, r, LEAF, op=0.96)
     # satellite tufts
-    b += circ(x - 34, cy + 4, 9, LEAF, op=0.9)
-    b += circ(x + 34, cy + 2, 8, LEAF, op=0.9)
-    b += circ(x - 2, cy - 18, 8, LEAF, op=0.9)
+    b += circ(x - 50, cy + 6, 13, LEAF, op=0.9)
+    b += circ(x + 50, cy + 4, 12, LEAF, op=0.9)
+    b += circ(x - 2, cy - 26, 12, LEAF, op=0.9)
     # top-light highlights
-    b += circ(x - 7, cy - 9, 11, LEAF_L, op=0.9)
-    b += circ(x + 7, cy - 3, 9, LEAF_L, op=0.85)
-    b += circ(x - 1, cy - 16, 7, LEAF_L, op=0.8)
+    b += circ(x - 10, cy - 13, 16, LEAF_L, op=0.9)
+    b += circ(x + 10, cy - 4, 13, LEAF_L, op=0.85)
+    b += circ(x - 2, cy - 24, 10, LEAF_L, op=0.8)
     b += ell(x - 6, base_y + 2, 26, 6, '#000000', 'none', 0, 0.14)
     b += '</g>'
     return b
@@ -243,41 +244,31 @@ def lattice_mast(sx, sy, base):
 
 
 def obstacle_zone(gx, fy, gy):
+    """Obstacles with realistic sizes; each chip shows the true elevation angle above horizontal."""
     b = '<g id="obstacle-zone">'
     base = gy - 8
-    # tree on the LEFT iso cell; geometry now matches the 20 deg label exactly
-    tx, ty = top_for(gx, fy, 13, 20, -1)
+    # tree on the LEFT: larger canopy, angle computed from the actual sight line
+    tx, ty = top_for(gx, fy, 9, 12, -1)
     b += tree_real(tx, base, base - ty + 6)
     b += line(gx, fy, tx, ty, C1, 1.6, '6,4', 0.85)
-    b += arc_at(gx, fy, tx, ty, 64, C1, '20 deg')
-    # house on the RIGHT, further from the gauge, spanning several grid cells
-    hx = gx + 32 * S
+    t_deg = round(math.degrees(math.atan2(fy - ty, abs(tx - gx))))
+    b += arc_at(gx, fy, tx, ty, 60, C1, f'{t_deg} deg')
+    # house on the RIGHT, further away and >=1.5x larger, spanning several cells
+    hx = gx + 16 * S
     hbase = gy - 4
-    hw, wall_h, roof_h = 150, 92, 62
+    hw, wall_h, roof_h = 240, 150, 100
     hb, peak_y = house(hx, hbase, hw, wall_h, roof_h)
     b += hb
     b += line(gx, fy, hx, peak_y, C4, 1.6, '6,4', 0.85)
-    b += arc_at(gx, fy, hx, peak_y, 118, C4, '50 deg')
+    h_deg = round(math.degrees(math.atan2(fy - peak_y, abs(hx - gx))))
+    b += arc_at(gx, fy, hx, peak_y, 150, C4, f'{h_deg} deg')
     b += '</g>'
     return b
 
 
 def wind_zone(gx, fy, gy):
+    """Full-width wind-driven rain only; the windbreak wall/puddle were removed."""
     b = '<g id="wind-zone">'
-    wx = 190
-    wt = fy - 200
-    base = gy - 8
-    # rain-shadow wedge from wall top across toward gauge (undercatch via geometry)
-    b += path(f'M {wx:g} {wt:g} L {gx - 120:g} {base:g} L {gx - 220:g} {gy + 8:g} Z', 'url(#shadow)', 'none', 0)
-    b += line(wx, wt, gx - 220, gy + 8, MUTE, 1, '6,5', 0.8)
-    b += line(wx, wt, gx - 120, base, MUTE, 1, '6,5', 0.8)
-    # windbreak wall (blocks only its own column)
-    b += rect(wx - 26, wt, 52, gy - wt, 'url(#wall)', 4, WALL_D, 1.5)
-    for i in range(1, 6):
-        yy = wt + i * (gy - wt) / 6
-        b += line(wx - 26, yy, wx + 26, yy, WALL_D, 1, op=0.7)
-    b += line(wx, wt, wx, gy, WALL_D, 1, op=0.4)
-    # FULL-WIDTH wind-driven rain field across the whole sky
     rows = 4
     cols = 14
     span = (W - 80) / (cols - 1)
@@ -287,35 +278,20 @@ def wind_zone(gx, fy, gy):
         sxr = 40 + col * span + (row % 2) * span * 0.45
         if sxr > W - 30:
             continue
-        syr = 106 + row * 88 + (col % 3) * 12
+        syr = 90 + row * 80 + (col % 3) * 12
         slp = 0.95 + 0.22 * math.sin(i * 1.9)
         run = 84 + 26 * ((i * 5) % 4)
         wdt = 1.5 + 1.1 * ((i * 3) % 3) / 2
         op = 0.5 + 0.35 * ((i * 7) % 4) / 3
         exr = sxr + run
         eyr = syr + run * slp
-        # wall blocks its own column: streaks crossing the wall left face stop there
-        if sxr < wx - 26 and exr > wx - 26:
-            exr = wx - 26
-            eyr = syr + (exr - sxr) * slp
         b += line(sxr, syr, exr, eyr, RAIN, wdt, op=op)
         if i % 3 == 0:
             b += circ(exr, eyr, wdt * 0.9, RAIN_D, op=op)
-    # open-sky streaks that reach the funnel rim (gauge in partly rained sky = natural partial catch)
+    # open-sky streaks that reach the funnel rim
     for sxr in (gx - 150, gx + 40):
-        b += line(sxr, 150, gx + (sxr - gx) * 0.1, fy - 8, RAIN, 2.2, op=0.85)
-        b += circ(gx + (sxr - gx) * 0.1, fy - 8, 3.2, RAIN)
-    # leeward pool connected to the wall base
-    pool_y = base - 2
-    b += ell(wx + 30, pool_y, 50, 13, 'url(#pool)', 'none', 0, 0.9)
-    b += ell(wx + 22, pool_y - 3, 16, 4, '#ffffff', 'none', 0, 0.5)
-    for dx in (-20, 0, 20, 38):
-        b += path(f'M {wx + 26 + dx * 0.3:g} {pool_y - 26:g} q 4 8 0 12 q -4 -4 0 -12 z', RAIN, 'none', 0, 0.9)
-    b += txt(60, 64, 'wind-driven rain', 14, 'bold', SUB, 'start', ls=0.5)
-    b += txt((wx + gx) / 2 - 60, wt - 16, 'rain shadow', 13, 'bold', SUB, ls=0.4)
-    b += txt(gx - 70, fy + 26, 'undercatch', 13, 'bold', RED, 'end', ls=0.4)
-    b += line(gx - 60, fy + 8, gx - 60, fy + 22, RED, 3)
-    b += path(f'M {gx - 60:g} {fy + 22:g} l -5 -9 m 5 9 l 5 -9', 'none', RED, 3)
+        b += line(sxr, 120, gx + (sxr - gx) * 0.1, fy - 6, RAIN, 2.2, op=0.85)
+        b += circ(gx + (sxr - gx) * 0.1, fy - 6, 3.0, RAIN)
     b += '</g>'
     return b
 
@@ -354,12 +330,7 @@ def defs():
 def build():
     """Assemble the figure and return it as an XML-validated SVG string."""
     body = defs()
-    # No background rectangle: the canvas is fully transparent.
-    body += '<g id="header">'
-    body += txt(W / 2, 38, 'One gauge, one scan:', 25, 'bold', INK, ls=0.3)
-    body += txt(W / 2, 66, 'obstruction quantification and optimal placement with wind-driven rain', 17, 'bold', SUB, ls=0.2)
-    body += rect(50, 80, W - 100, 4, 'url(#hd)', 2)
-    body += '</g>'
+    # No background rectangle and no headline: the canvas is fully transparent.
     g, gb = ground()
     body += g
     pb, ptop = pluvio(gb[0], gb[1])

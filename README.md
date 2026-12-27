@@ -16,6 +16,8 @@ pillow belong to the submodules and are pulled in only when one is imported, so
 
 ![pluvioscope overview](figures/pluvioscope_overview.svg)
 
+*One gauge, one scan: obstruction quantification and optimal placement with wind-driven rain.*
+
 ## Install
 
 ```bash
