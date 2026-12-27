@@ -14,6 +14,8 @@ Importing the package loads nothing but its own `__init__.py`. numpy, pandas and
 pillow belong to the submodules and are pulled in only when one is imported, so
 `import pluvioscope` alone is free.
 
+![pluvioscope overview](figures/pluvioscope_overview.svg)
+
 ## Install
 
 ```bash
