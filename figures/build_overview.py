@@ -55,6 +55,22 @@ C1, C2, C3, C4 = GREEN, YELLOW, ORANGE, RED
 # Shared metre scale for the ground grid and the sight-line angles.
 S = 8.0
 
+
+def wmo_class(ang):
+    """Map an obstruction elevation angle (deg) to its WMO class colour."""
+    if ang < 14:
+        return C1
+    if ang < 26.5:
+        return C2
+    if ang < 45:
+        return C3
+    return C4
+
+
+def elev_deg(px, rim_y, ox, oy):
+    """True elevation angle (deg) of an object top above the horizontal, from a gauge rim."""
+    return math.degrees(math.atan2(rim_y - oy, abs(px - ox)))
+
 W, H = 1560, 800
 UC, VC = 80, 33
 COLS, ROWS = 8, 6
@@ -102,20 +118,64 @@ def proj(c, r):
     return (CX + (c - r) * UC, CY + (c + r) * (VC / 2))
 
 
-# Sky-visibility scores per ground-grid cell: green open sky to red obstructed.
-PAL = [
-    [C3, C3, C3, C3, C4, C4, C3, C3],
-    [C3, C3, C1, C3, C3, C4, C4, C3],
-    [C3, C1, C1, C1, C3, C3, C4, C4],
-    [C3, C3, C1, C3, C4, C4, C4, C3],
-    [C3, C4, C3, C3, C3, C4, C3, C3],
-    [C3, C3, C3, C4, C4, C3, C3, C3],
-]
-GAUGE_CELL = (4, 5)  # current position: an orange (C3) field
-STAR_CELL = (2, 2)  # sweetspot found by the search: a green (least obstructed) field
+GAUGE_CELL = (5, 5)  # current gauge position, moved closer to the house (right side)
+HOUSE_GAP_M = 36  # house distance from the gauge in metres (pulled in from 52)
+RIM_RISE = 110  # gauge rim height above its ground base (matches pluvio)
+OBST_BASE = 8  # obstacle ground base offset above the grid base
 
 
-def ground():
+def geometry(gauge_cell, house_gap_m):
+    """Freeze obstacle tops and the gauge rim from the real gauge position."""
+    gb = proj(gauge_cell[0] + 0.5, gauge_cell[1] + 0.5)
+    gx, gy = gb[0], gb[1]
+    fy = gy - RIM_RISE  # gauge rim height (funnel top)
+    base = gy - OBST_BASE
+    # tree on the LEFT: 44 m away, 14 deg critical angle
+    tx, ty = top_for(gx, fy, 44, 14, -1)
+    # house on the RIGHT: house_gap_m away, fixed wall+roof height
+    hx = gx + house_gap_m * S
+    hbase = gy - 4
+    hw, wall_h, roof_h = 240, 150, 100
+    peak_y = hbase - wall_h - roof_h
+    return {'gx': gx, 'gy': gy, 'fy': fy, 'base': base, 'tx': tx, 'ty': ty,
+            'hx': hx, 'hbase': hbase, 'hw': hw, 'wall_h': wall_h,
+            'roof_h': roof_h, 'peak_y': peak_y, 'gb': gb}
+
+
+def _worst_deg(gb_x, rim_y, geo):
+    """Worst (largest) obstruction elevation angle from a hypothetical gauge cell."""
+    ang_t = elev_deg(gb_x, rim_y, geo['tx'], geo['ty'])
+    ang_h = elev_deg(gb_x, rim_y, geo['hx'], geo['peak_y'])
+    return max(ang_t, ang_h)
+
+
+def compute_pal(geo):
+    """Colour each ground cell by the WMO class of its worst obstruction angle."""
+    pal = []
+    for r in range(ROWS):
+        row = []
+        for c in range(COLS):
+            cc = proj(c + 0.5, r + 0.5)
+            rim_y = cc[1] - RIM_RISE
+            row.append(wmo_class(_worst_deg(cc[0], rim_y, geo)))
+        pal.append(row)
+    return pal
+
+
+def compute_star(geo):
+    """Least-obstructed cell (smallest worst angle) = the sweetspot."""
+    best, best_cell = 1e9, (0, 0)
+    for r in range(ROWS):
+        for c in range(COLS):
+            cc = proj(c + 0.5, r + 0.5)
+            rim_y = cc[1] - RIM_RISE
+            w = _worst_deg(cc[0], rim_y, geo)
+            if w < best:
+                best, best_cell = w, (c, r)
+    return best_cell
+
+
+def ground(pal, star_cell, gb):
     b = '<g id="ground-grid">'
     bl, br, fr = proj(0, ROWS), proj(COLS, ROWS), proj(COLS, 0)
     b += ell((bl[0] + br[0]) / 2, br[1] + 30, (br[0] - bl[0]) / 2 + 30, 26, '#000000', 'none', 0, 0.06)
@@ -125,16 +185,15 @@ def ground():
         for c in range(COLS):
             p0, p1 = proj(c, r), proj(c + 1, r)
             p2, p3 = proj(c + 1, r + 1), proj(c, r + 1)
-            b += path(f'M {p0[0]:g} {p0[1]:g} L {p1[0]:g} {p1[1]:g} L {p2[0]:g} {p2[1]:g} L {p3[0]:g} {p3[1]:g} Z', PAL[r][c], '#ffffff', 1, op=0.92)
+            b += path(f'M {p0[0]:g} {p0[1]:g} L {p1[0]:g} {p1[1]:g} L {p2[0]:g} {p2[1]:g} L {p3[0]:g} {p3[1]:g} Z', pal[r][c], '#ffffff', 1, op=0.92)
             b += line(p0[0], p0[1], p1[0], p1[1], '#ffffff', 1, op=0.35)
-    sb = proj(STAR_CELL[0] + 0.5, STAR_CELL[1] + 0.5)
+    sb = proj(star_cell[0] + 0.5, star_cell[1] + 0.5)
     b += circ(sb[0], sb[1] + 2, 16, '#ffffff', INK, 2)
     b += txt(sb[0], sb[1] + 9, '*', 24, 'bold', INK)
     b += txt(sb[0], sb[1] + 34, 'sweetspot', 12, 'bold', INK, ls=0.5)
-    gb = proj(GAUGE_CELL[0] + 0.5, GAUGE_CELL[1] + 0.5)
     b += ell(gb[0], gb[1] + 3, 34, 12, '#000000', 'none', 0, 0.18)
     b += '</g>'
-    return b, gb
+    return b
 
 
 def pluvio(x, gy):
@@ -243,25 +302,25 @@ def lattice_mast(sx, sy, base):
     return b
 
 
-def obstacle_zone(gx, fy, gy):
-    """Obstacles with realistic sizes; each chip shows the true elevation angle above horizontal."""
+def obstacle_zone(geo):
+    """Obstacles with realistic sizes; chip colour = WMO class of the true angle."""
+    gx, fy, base = geo['gx'], geo['fy'], geo['base']
     b = '<g id="obstacle-zone">'
-    base = gy - 8
-    # tree on the LEFT of the heatmap, well separated from the gauge; angle = true elevation
-    tx, ty = top_for(gx, fy, 44, 14, -1)
+    # tree on the LEFT of the heatmap; angle = true elevation above horizontal
+    tx, ty = geo['tx'], geo['ty']
     b += tree_real(tx, base, base - ty + 6)
-    b += line(gx, fy, tx, ty, C1, 1.6, '6,4', 0.85)
-    t_deg = round(math.degrees(math.atan2(fy - ty, abs(tx - gx))))
-    b += arc_at(gx, fy, tx, ty, 80, C1, f'{t_deg} deg')
-    # house on the RIGHT of the heatmap, well separated from the gauge; angle = true elevation
-    hx = gx + 52 * S
-    hbase = gy - 4
-    hw, wall_h, roof_h = 240, 150, 100
-    hb, peak_y = house(hx, hbase, hw, wall_h, roof_h)
+    t_deg = round(elev_deg(gx, fy, tx, ty))
+    tc = wmo_class(t_deg)
+    b += line(gx, fy, tx, ty, tc, 1.6, '6,4', 0.85)
+    b += arc_at(gx, fy, tx, ty, 80, tc, f'{t_deg} deg')
+    # house on the RIGHT of the heatmap; angle = true elevation above horizontal
+    hx, peak_y = geo['hx'], geo['peak_y']
+    hb, _ = house(hx, geo['hbase'], geo['hw'], geo['wall_h'], geo['roof_h'])
     b += hb
-    b += line(gx, fy, hx, peak_y, C2, 1.6, '6,4', 0.85)
-    h_deg = round(math.degrees(math.atan2(fy - peak_y, abs(hx - gx))))
-    b += arc_at(gx, fy, hx, peak_y, 200, C2, f'{h_deg} deg')
+    h_deg = round(elev_deg(gx, fy, hx, peak_y))
+    hc = wmo_class(h_deg)
+    b += line(gx, fy, hx, peak_y, hc, 1.6, '6,4', 0.85)
+    b += arc_at(gx, fy, hx, peak_y, 200, hc, f'{h_deg} deg')
     b += '</g>'
     return b
 
@@ -327,11 +386,14 @@ def build():
     """Assemble the figure and return it as an XML-validated SVG string."""
     body = defs()
     # No background rectangle and no headline: the canvas is fully transparent.
-    g, gb = ground()
-    body += g
+    geo = geometry(GAUGE_CELL, HOUSE_GAP_M)
+    gb = geo['gb']
+    pal = compute_pal(geo)
+    star_cell = compute_star(geo)
+    body += ground(pal, star_cell, gb)
     pb, ptop = pluvio(gb[0], gb[1])
     body += wind_zone(gb[0], ptop, gb[1])
-    body += obstacle_zone(gb[0], ptop, gb[1])
+    body += obstacle_zone(geo)
     body += pb
     body += legend()
 
