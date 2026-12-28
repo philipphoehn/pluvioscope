@@ -247,21 +247,21 @@ def obstacle_zone(gx, fy, gy):
     """Obstacles with realistic sizes; each chip shows the true elevation angle above horizontal."""
     b = '<g id="obstacle-zone">'
     base = gy - 8
-    # tree on the LEFT: larger canopy, angle computed from the actual sight line
-    tx, ty = top_for(gx, fy, 9, 12, -1)
+    # tree on the LEFT of the heatmap, well separated from the gauge; angle = true elevation
+    tx, ty = top_for(gx, fy, 44, 14, -1)
     b += tree_real(tx, base, base - ty + 6)
     b += line(gx, fy, tx, ty, C1, 1.6, '6,4', 0.85)
     t_deg = round(math.degrees(math.atan2(fy - ty, abs(tx - gx))))
-    b += arc_at(gx, fy, tx, ty, 60, C1, f'{t_deg} deg')
-    # house on the RIGHT, further away and >=1.5x larger, spanning several cells
-    hx = gx + 16 * S
+    b += arc_at(gx, fy, tx, ty, 80, C1, f'{t_deg} deg')
+    # house on the RIGHT of the heatmap, well separated from the gauge; angle = true elevation
+    hx = gx + 52 * S
     hbase = gy - 4
     hw, wall_h, roof_h = 240, 150, 100
     hb, peak_y = house(hx, hbase, hw, wall_h, roof_h)
     b += hb
-    b += line(gx, fy, hx, peak_y, C4, 1.6, '6,4', 0.85)
+    b += line(gx, fy, hx, peak_y, C2, 1.6, '6,4', 0.85)
     h_deg = round(math.degrees(math.atan2(fy - peak_y, abs(hx - gx))))
-    b += arc_at(gx, fy, hx, peak_y, 150, C4, f'{h_deg} deg')
+    b += arc_at(gx, fy, hx, peak_y, 200, C2, f'{h_deg} deg')
     b += '</g>'
     return b
 
@@ -288,10 +288,6 @@ def wind_zone(gx, fy, gy):
         b += line(sxr, syr, exr, eyr, RAIN, wdt, op=op)
         if i % 3 == 0:
             b += circ(exr, eyr, wdt * 0.9, RAIN_D, op=op)
-    # open-sky streaks that reach the funnel rim
-    for sxr in (gx - 150, gx + 40):
-        b += line(sxr, 120, gx + (sxr - gx) * 0.1, fy - 6, RAIN, 2.2, op=0.85)
-        b += circ(gx + (sxr - gx) * 0.1, fy - 6, 3.0, RAIN)
     b += '</g>'
     return b
 
