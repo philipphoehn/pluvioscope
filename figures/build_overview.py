@@ -73,7 +73,7 @@ def elev_deg(px, rim_y, ox, oy):
 
 W, H = 1560, 800
 UC, VC = 80, 33
-COLS, ROWS = 8, 6
+COLS, ROWS = 9, 7
 CX, CY = 760, 505
 
 
@@ -137,16 +137,26 @@ def geometry(gauge_cell, house_gap_m):
     hbase = gy - 4
     hw, wall_h, roof_h = 240, 150, 100
     peak_y = hbase - wall_h - roof_h
+    # second tree + bush near the BACK-TOP of the grid (low c, low r) so the
+    # top cells compute a real yellow/orange obstruction angle
+    t2b = proj(6.5, 0.5)
+    t2x, t2y = t2b[0], t2b[1] - 150
+    bb = proj(8.2, 0.5)
+    bx, by = bb[0], bb[1] - 70
     return {'gx': gx, 'gy': gy, 'fy': fy, 'base': base, 'tx': tx, 'ty': ty,
             'hx': hx, 'hbase': hbase, 'hw': hw, 'wall_h': wall_h,
-            'roof_h': roof_h, 'peak_y': peak_y, 'gb': gb}
+            'roof_h': roof_h, 'peak_y': peak_y, 'gb': gb,
+            't2x': t2x, 't2y': t2y, 't2base': t2b[1],
+            'bx': bx, 'by': by, 'bbase': bb[1]}
 
 
 def _worst_deg(gb_x, rim_y, geo):
     """Worst (largest) obstruction elevation angle from a hypothetical gauge cell."""
     ang_t = elev_deg(gb_x, rim_y, geo['tx'], geo['ty'])
     ang_h = elev_deg(gb_x, rim_y, geo['hx'], geo['peak_y'])
-    return max(ang_t, ang_h)
+    ang_t2 = elev_deg(gb_x, rim_y, geo['t2x'], geo['t2y'])
+    ang_b = elev_deg(gb_x, rim_y, geo['bx'], geo['by'])
+    return max(ang_t, ang_h, ang_t2, ang_b)
 
 
 def compute_pal(geo):
@@ -313,6 +323,17 @@ def obstacle_zone(geo):
     tc = wmo_class(t_deg)
     b += line(gx, fy, tx, ty, tc, 1.6, '6,4', 0.85)
     b += arc_at(gx, fy, tx, ty, 80, tc, f'{t_deg} deg')
+    # second tree near the BACK-TOP of the grid (no chip: keeps the schematic clean)
+    b += tree_real(geo['t2x'], geo['t2base'], geo['t2base'] - geo['t2y'] + 6)
+    # low bush beside it, also feeding the per-cell worst angle
+    bb = '<g id="bush">'
+    bxx, bby, bbbase = geo['bx'], geo['by'], geo['bbase']
+    for cx, cy, r in [(-18, 10, 20), (18, 10, 20), (0, 4, 26), (-8, -6, 18), (8, -6, 18)]:
+        bb += circ(bxx + cx, bby + cy, r, LEAF_D if r < 22 else LEAF, op=0.96)
+    bb += circ(bxx - 4, bby - 12, 10, LEAF_L, op=0.85)
+    bb += ell(bxx, bbbase + 2, 30, 6, '#000000', 'none', 0, 0.14)
+    bb += '</g>'
+    b += bb
     # house on the RIGHT of the heatmap; angle = true elevation above horizontal
     hx, peak_y = geo['hx'], geo['peak_y']
     hb, _ = house(hx, geo['hbase'], geo['hw'], geo['wall_h'], geo['roof_h'])
