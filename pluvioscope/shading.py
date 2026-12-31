@@ -129,6 +129,44 @@ def obstruction_percent(counts: np.ndarray, other_length: int) -> np.ndarray:
     return np.multiply(np.divide(counts, other_length), 100.0)
 
 
+def pixel_orientation(image: np.ndarray, x: int, y: int,
+                      vertical_total_degrees: float = 180.0,
+                      horizontal_total_degrees: float = 360.0,
+                      ) -> tuple[float, float] | None:
+    """Vertical and horizontal angle of one pixel of a mask, in degrees.
+
+    Returns ``(vertical, horizontal)``, or ``None`` when ``(x, y)`` lies outside
+    the array.  The pixel *values* never enter the result -- only its shape --
+    so a black pixel and a white pixel at the same position report the same
+    angle.
+
+    A single row or column yields a step of ``0``, so every pixel along that
+    axis reports the bound rather than the range.
+
+    Warning
+    -------
+    The reference runs the vertical axis **the other way round** from
+    :data:`VERTICAL_ANGLES` and :func:`angle_ramp`: row 0 is ``-90`` here,
+    while ``angle_ramp`` puts its first entry at ``+90``.  Both come from the
+    reference, they contradict each other, and this package does not silently
+    pick a winner -- a caller that mixes the two gets mirrored elevations.
+    ``tests/test_pluvioscope_shading.py`` locks the conflict so it cannot
+    resolve itself unnoticed in one direction.
+    """
+    rows, cols = image.shape[:2]
+    if rows <= 0 or cols <= 0:
+        return None
+    if not (0 <= y < rows and 0 <= x < cols):
+        return None
+
+    per_row = vertical_total_degrees / (rows - 1) if rows > 1 else 0.0
+    per_column = horizontal_total_degrees / (cols - 1) if cols > 1 else 0.0
+
+    # the -90 shift is the reference's own, and it is what mirrors this axis
+    # against angle_ramp; see the Warning above.
+    return (y * per_row - 90.0, x * per_column)
+
+
 def profile(image: np.ndarray,
             vertical: tuple[float, float] = VERTICAL_ANGLES,
             horizontal: tuple[float, float] = HORIZONTAL_ANGLES,
