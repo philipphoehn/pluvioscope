@@ -9,6 +9,8 @@ dataset shipped with the package.
 | --- | --- |
 | `pluvioscope.shading` | Obstruction geometry read off equirectangular segmentation masks: black pixels per row and column, positional angle ramps, and the percentages obstruction charts are built from |
 | `pluvioscope.frames` | Hydrological-year interval-sum frames derived from hourly intensity exports in mm/h, with digests suitable for regression comparison |
+| `pluvioscope.sources` | Series access for the hourly and daily rainfall and wind exports: root resolution, station-name tolerant matching, and interval-sum frames |
+| `pluvioscope.plots` | Segmentation-mask plots, polar wind diagrams and shading charts used by the examples |
 
 Importing the package loads nothing but its own `__init__.py`. numpy, pandas and
 pillow belong to the submodules and are pulled in only when one is imported, so
@@ -98,6 +100,11 @@ shifts every year boundary by ten months.
 Digests are sha256 over the little-endian float64 value bytes and over the
 little-endian `datetime64[ns]` index bytes, in row order, so reordering rows
 changes the digest.
+
+## Examples
+
+See [examples/](examples/) for a worked horizon analysis notebook, with its figures
+recorded and the data root supplied through `HORIZONT_ROOT`.
 
 ## Tests
 

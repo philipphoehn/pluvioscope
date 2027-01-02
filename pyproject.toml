@@ -35,3 +35,13 @@ line-length = 100
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F"]
 ignore = ["E402"]
+
+# The recorded example notebook is an analysis artefact rather than linted source:
+# its code is a frozen transcript whose outputs are committed, and editing it to
+# satisfy a linter would desynchronise the code from the recorded results. The
+# tolerances below are inherited from the original notebook and are named one by
+# one; any other violation still fails CI. STATION_COLORS is genuinely undefined
+# and unreachable as committed, because cells 12 and 14 load the pickled
+# collection while reload = True; see examples/README.md.
+[tool.ruff.lint.per-file-ignores]
+"examples/*.ipynb" = ["E722", "E741", "F401", "F811", "F821", "F841"]
